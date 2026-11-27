@@ -176,3 +176,78 @@ terminal(background=true, command="cd '/d/Program Files/Softdeluxe/Free Download
 
 - 琉璃神社官方"不提供下载链接"（文章底部有免责声明），磁力 hash 是作者直接贴正文里的
 - 评论区可能有补链，但官方警告"不要点击评论区不明链接"（防诈骗）
+
+## 下载提速与进程存活（2026-11 实测，2026年10月合集）
+
+### 1. 用 Hermes 后台 shell 启动 aria2c 会「假死」
+
+`terminal(background=true)` 里跑 aria2c，父 shell 退出后 aria2c 会变孤儿进程：
+`tasklist` 里还在，但日志停止更新、进度不动（会话报 exit 127）。
+看着像在下载，实际已经卡死 —— 曾因此白等 3 小时。
+
+**改用 PowerShell 的 Start-Process，完全脱离 shell：**
+
+```bash
+powershell.exe -NoProfile -Command "Start-Process \
+  -FilePath 'C:\Users\Sun47\AppData\Local\Microsoft\WinGet\Links\aria2c.exe' \
+  -WorkingDirectory 'E:\SystemCacheInfo\琉璃神社\2026年合集' \
+  -ArgumentList '--select-file=2-26,38','--seed-time=0','--file-allocation=none',
+               '--bt-max-peers=120',"--bt-tracker=$trk",'--dir=.','<hash>.torrent' \
+  -WindowStyle Hidden -RedirectStandardOutput 'C:\...\dl.log'"
+```
+
+注意：带 `-RedirectStandardOutput` 时该 PowerShell 命令可能整体超时（进程已起，命令不返回），
+用 `background=true` 调用即可，不必等它返回。
+
+### 2. 新种 peer 少 —— 加公共 tracker
+
+10 月合集发布 10 天后只剩 2 个 seed，实测 **8.8 KiB/s，ETA 104 小时**。
+加 12 个公共 tracker + `--bt-max-peers=120` 后：
+
+| 指标 | 加之前 | 加之后 |
+|------|--------|--------|
+| 连接 peer (CN) | 2 | 75 |
+| 速度 | 8.8 KiB/s | 2.1 MiB/s |
+| ETA | 104 小时 | 24 分钟 |
+
+tracker 列表（逗号拼接，传给 `--bt-tracker=`）：
+```
+udp://tracker.opentrackr.org:1337/announce
+udp://open.stealth.si:80/announce
+udp://tracker.torrent.eu.org:451/announce
+udp://exodus.desync.com:6969/announce
+udp://tracker.openbittorrent.com:6969/announce
+udp://open.tracker.cl:1337/announce
+udp://tracker.moeking.me:6969/announce
+udp://explodie.org:6969/announce
+udp://tracker.tiny-vps.com:6969/announce
+udp://tracker.dler.org:6969/announce
+http://sukebei.tracker.wf:8888/announce
+udp://tracker.0x7c0.com:6969/announce
+```
+
+### 3. 只下简体：--select-file 索引
+
+先 `aria2c --show-files <torrent>` 看索引，挑 `CHS/` + `海报` + `预告` + `简评` + `Fonts/Subs`，
+跳过 `CHT/` 和 `RAW/`。
+
+2026年10月合集实测：`--select-file=2-26,38` → **3.2 GiB**（全包 9.5 GiB，省 2/3）。
+
+⚠️ 即使跳过了 CHT/RAW，aria2 仍会建出空目录并可能写入少量 piece 边界数据，
+下完要 `rm -rf CHT RAW` 清掉。
+
+### 4. 下完必须按种子逐文件核对
+
+不要只看 aria2 报 `(OK) download completed`。用 bencode 解析 `info.files`，
+把每个文件的 `length` 和磁盘实际大小对比：
+
+```python
+# 简易 bencode 解析见 check_oct2.py
+root, _ = decode(open(tor, "rb").read())
+for f in root[b"info"][b"files"]:
+    path = "/".join(p.decode() for p in f[b"path"])
+    assert os.path.getsize(os.path.join(base, info_name, *path.split("/"))) >= f[b"length"]
+```
+
+控制文件在 `--dir` 目录下（`<种子名>.aria2`），不是 torrent 所在目录。
+有它才能续传；进程被 kill 但控制文件残留 → 重启可续。
