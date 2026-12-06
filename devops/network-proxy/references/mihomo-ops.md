@@ -39,6 +39,31 @@ curl -s -o /dev/null -w "%{http_code}" -x http://127.0.0.1:7890 https://www.goog
 "<mihomo.exe>" -d "<workdir>" -f "<config.yaml>" -t
 ```
 
+## 重启时的自杀式陷阱（重要）
+
+Agent 自己的流量也走 127.0.0.1:7890。**停掉 mihomo 的同一瞬间，自己就断网了**——后续那条「启动」命令
+根本发不出去，结果是"停完就再也没起来"，只留一个还指向死端口的系统代理，表现为全网 Connection failed。
+
+规则：
+
+1. **停和起必须写在同一条命令里**，中途不允许有第二次工具调用。
+2. 起用分离进程，不要靠 shell 子进程（父进程退出会带走它）：
+   ```powershell
+   # 一条命令完成重启（VBS 已在 Startup 目录，直接复用它的启动参数）
+   Stop-Process -Name mihomo -Force -ErrorAction SilentlyContinue
+   Start-Sleep -Seconds 1
+   Start-Process wscript.exe -ArgumentList '"C:\Users\<user>\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\mihomo-autostart.vbs"' -WindowStyle Hidden
+   Start-Sleep -Seconds 4
+   (Test-NetConnection 127.0.0.1 -Port 7890 -WarningAction SilentlyContinue).TcpTestSucceeded
+   ```
+3. **先 `-t` 校验配置再重启**：配置有语法错时重启 = 主动断网，且没有回滚窗口。
+4. 只要 `ProxyEnable=1` 而 7890 没在听，就是这种状态：先把 mihomo 拉起来，再谈配置对不对。
+5. 重启后 `Get-Process mihomo` 看到**两个实例**说明有残留启动器又拉了一份；只有持有 7890/9090 的那份有用，
+   其余（端口没抢到）直接 `Stop-Process`，否则以后分不清谁在干活。
+6. Unity 这类按 GEO 分流的站点，可以把域名规则直接指到固定节点
+   （`- DOMAIN-SUFFIX,unity.com,🇺🇸 美国06-VIP88-0.5倍率`），节点名必须与 `proxies:` 里的 `name` 完全一致，
+   含 emoji 和空格也不用加引号。验证走没走该节点：请求时抓 `/connections` 看 `chains`。
+
 ## 各工具怎么挂代理
 
 | 工具 | 方式 |
