@@ -1,0 +1,121 @@
+---
+name: v2free-proxy
+description: Use when 翻墙节点失效、需要更新 V2free 机场订阅，或维护 mihomo/Clash 配置与二进制。登录面板拉订阅、测延迟选节点、生成可用配置。
+priority: 60
+license: MIT
+metadata:
+  author: 阿库娅 💧
+  version: "1.0.0"
+  hermes:
+    tags: [proxy, v2free, clash, mihomo, subscription, gfw, china]
+related_skills: [network-proxy]
+---
+
+# V2free Proxy
+
+维护 V2free 机场这一套翻墙栈：面板订阅 → Clash/Meta 配置 → 节点延迟筛选 → mihomo 二进制更新。
+
+**只管数据与配置。** 起停代理进程、系统代理设置、各工具如何走代理，见 `network-proxy` 技能。
+
+## 何时使用
+
+- 翻墙工具连不上、节点大面积超时（多为订阅过期或节点全挂）
+- 需要换一批更快/更新的节点
+- 机场换了域名或账号，或要重新登录
+- 要把 mihomo 升级到新版本（新协议如 anytls 需要新版本才支持）
+
+## 前置：一次性配置
+
+凭据放在**技能目录之外**的配置文件，不写进 SKILL.md、不写进脚本：
+
+```
+%APPDATA%\SkillConfig\v2free-proxy\config.yaml
+```
+
+首次使用：
+
+```bash
+mkdir -p "$APPDATA/SkillConfig/v2free-proxy"
+cp "<本技能>/config.yaml.example" "$APPDATA/SkillConfig/v2free-proxy/config.yaml"
+# 编辑 config.yaml 填 email / password
+```
+
+配置目录可用环境变量 `V2FREE_PROXY_CONFIG_DIR` 覆盖；其余字段含义见 `config.yaml.example` 注释。
+
+## 快速开始
+
+脚本路径相对本技能目录，调用时用当前 Python 解释器执行：
+
+```bash
+# 1. 看账号状态（流量 / 到期），顺带验证凭据是否有效
+python scripts/v2free_update.py show
+
+# 2. 拉最新订阅，写入输出目录（默认 %USERPROFILE%\OneDrive\翻墙\v2free\clash.yaml）
+python scripts/v2free_update.py update
+
+# 3. 测节点延迟，输出推荐列表（需要 mihomo 正在运行并带 external-controller）
+python scripts/v2free_update.py probe
+
+# 4. 按延迟重排配置，让选择组的首选指向最快节点
+python scripts/v2free_update.py probe --apply
+
+# 5. 只保留最快的 30 个节点（配合 --apply）
+python scripts/v2free_update.py probe --apply --keep-top 30
+```
+
+`update` 的产物：
+
+| 文件 | 用途 |
+|---|---|
+| `clash.yaml` | 给 mihomo 用的配置（已注入 `external-controller`） |
+| `clash_raw.yaml` | 订阅原文，保持纯净，便于 diff 面板是否改了格式 |
+| `sub_meta.json` | 本次更新的账号摘要 + token + 节点数 |
+| `recommend.txt` | `probe` 生成的延迟排序表 |
+
+## 标准工作流
+
+关键步骤按 Plan-Validate-Execute 来，不要跳步：
+
+1. **Plan** — `show` 确认账号还活着、流量够；确认输出目录里已有旧配置可回滚
+2. **Fetch** — `update` 拉订阅；比对节点总数是否骤降（面板改结构或欠费会这样）
+3. **Validate** — `probe` 看存活率；存活率 < 30% 说明机场整体故障，换镜像域名或等一会儿再试
+4. **Execute** — `probe --apply` 重排，然后重启 mihomo 让新配置生效
+5. **Verify** — 重启后用代理打一次 `generate_204` 与被墙站点，确认出口 IP 变了
+
+重排前先备份：`cp clash.yaml clash.yaml.bak`。脚本只改 `proxies` 顺序和组内顺序、不删节点，但保留后路总没错。
+
+## 必须知道的事实
+
+- **面板登录字段是小写** `email` / `passwd` / `agree` / `code` / `remember_me`。传成 `Email`/`Password` 面板不报错，只回「邮箱不存在」——极易误判成账号没注册。
+- 订阅 token 在用户中心页的 `/link/<token>` 里，脚本自动提取。**token 等同账号凭据**，不要贴到聊天、提交到仓库。
+- `clash=2` 是 Clash.Meta 优化版（带 `xhttp-opts`、`anytls`、`hysteria2` 等字段），`clash=0` 是通用版，`clash=pro` 是另一个变体。默认用 `2`。
+- 订阅里节点名自带倍率与用途标记，例如 `VIP88-0.8倍率`、`bt下载`、`不限流量【不保证可用】`。**BT 节点不要用于常规翻墙**，会走额外计费/限速通道。
+- `不限流量【不保证可用】` 这类节点通常真的不可用，过滤规则默认已排除"BT/过期/官网"关键词，可在配置里继续加。
+
+## 常见故障
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `登录失败：邮箱不存在` | 字段名大写成 `Email`/`Password`，或账号真的不存在 | 检查脚本版本；用 `show` 验证 |
+| 订阅下载 200 但内容不是 yaml | token 失效或面板要求重新登录 | 删掉配置目录的 `cookies.txt` 重跑 `update` |
+| `probe` 报连不上 RESTful API | mihomo 没跑，或配置里没有 `external-controller` | 用 `update` 生成的新 `clash.yaml` 重启 mihomo |
+| 存活率极低但账号正常 | 面板节点整体故障 / 本地网络对特定机房不友好 | 换镜像域名，或隔几小时再测 |
+| mihomo 启动即退出 | 配置里有当前版本不支持的协议（如旧版遇到 `anytls`） | 用 `scripts/update_mihomo.py` 升级二进制 |
+
+## 安全边界
+
+- **不执行订阅或站点下载来的任何可执行文件**。只读取 yaml/json 文本。
+- mihomo 二进制只从 GitHub 官方 release 获取（`MetaCubeX/mihomo`），不用机场站点提供的"客户端"。
+- 凭据、token、Cookie 全部落在配置目录，不进入技能目录、不进入 git。
+
+## 技能内文件
+
+| 文件 | 说明 |
+|---|---|
+| `config.yaml.example` | 配置模板，复制到 `%APPDATA%\SkillConfig\v2free-proxy\` 后填写 |
+| `scripts/v2free_update.py` | 登录 / 拉订阅 / 测延迟 / 重排，四合一 |
+| `scripts/update_mihomo.py` | 从 GitHub 官方 release 升级 mihomo（走代理下载） |
+| `references/panel-api.md` | 面板接口、字段、已知坑的详细记录 |
+| `README.md` | 使用教程与版本号 |
+| `DESIGN.md` | 设计取舍 |
+| `CHANGELOG.md` | 变更记录 |

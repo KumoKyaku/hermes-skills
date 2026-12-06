@@ -151,6 +151,17 @@ When you encounter a network timeout or unreachable host, check:
 
 4. **Start the proxy** if not running, retry with `-x http://127.0.0.1:7890`.
 
+## 订阅维护
+
+节点全挂、订阅过期、要换更快节点时，不要在这里手改配置——用 `v2free-proxy` 技能：
+
+```bash
+python scripts/v2free_update.py update        # 拉最新订阅到 OneDrive/翻墙/v2free/clash.yaml
+python scripts/v2free_update.py probe --apply # 测延迟并按最快排序
+```
+
+那个技能负责凭据、订阅 token、节点筛选与 mihomo 二进制升级；本技能负责用生成好的配置起停进程。
+
 ## Common Pitfalls
 
 1. **Port conflict**: Another service on 7890. Check with `netstat -ano | grep 7890` or `lsof -i :7890`.
@@ -171,6 +182,10 @@ When you encounter a network timeout or unreachable host, check:
    ```
 
 6. **FlClash GUI vs mihomo CLI**: FlClash is a GUI wrapper that manages mihomo internally. It's harder to control programmatically. Prefer the standalone mihomo binary directly.
+
+7. **git-bash 下 taskkill 的斜杠**：这里 MSYS 路径转换是关闭的，用 `taskkill /F /IM mihomo.exe` 直接可用；写成 `//F` 反而报「无效参数」。杀进程前先确认不是自己要用的那个实例。
+
+8. **旧版 mihomo 加载新协议配置会直接退出**：订阅里出现 `anytls`、`xhttp-opts` 等新字段时，旧二进制启动即失败（日志里没有 error 也会退出）。用 `v2free-proxy` 的 `scripts/update_mihomo.py` 升级，不要在配置里删节点绕过去。
 
 ## Proxy Node Expiry Detection
 
@@ -205,7 +220,7 @@ If mihomo starts successfully (port 7890 is LISTENING) but all proxied requests 
 
 1. **Don't keep restarting** — the config is the same, the nodes are the same. Restart won't fix expired nodes.
 2. **Use direct alternatives** — Chinese Bing (cn.bing.com), Baidu, Sogou for searches; raw.githubusercontent.com may work direct for GitHub-hosted files.
-3. **Report to user** — "翻墙节点好像过期了连不上，要不要换一个新订阅？"
+3. **Report to user** — 节点过期就换订阅，交给 `v2free-proxy` 技能重新拉取；不要反复重试同一份配置。
 4. **Don't waste monthly traffic** — don't loop trying to connect. 50G/month is limited.
 5. **If working for HTTP but failing for HTTPS**, the node might only support HTTP routing. This is rare — most failures are node-side.
 

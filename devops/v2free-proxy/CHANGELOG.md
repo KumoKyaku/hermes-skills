@@ -1,0 +1,24 @@
+# 变更记录
+
+## 1.0.0
+
+首个可用版本，基于 2026-12-06 的实测。
+
+新增
+- `scripts/v2free_update.py`：`show` / `update` / `probe` / `probe --apply` 四个子命令
+- `scripts/update_mihomo.py`：从 GitHub 官方 release 升级 mihomo，支持 `--check`、`--proxy`、`--zip`（离线安装）
+- `config.yaml.example`：凭据与输出路径模板，支持 `V2FREE_PROXY_CONFIG_DIR` 覆盖
+- `references/panel-api.md`：面板接口、字段大小写、Cookie 行为的实测记录
+
+实测数据（供对照，会随时间变化）
+- 面板 `w1.xmoney.top`，账号 VIP2、剩 43.07GB、到期 2028-11-30
+- 订阅 `clash=2` 共 298 个节点：vless 167 / hysteria2 43 / anytls 81 / vmess 7
+- 延迟测速 141/293 存活，最快香港 18ms
+- mihomo 从 v1.19.21 升级到 v1.19.34 后，同一份配置正常加载
+
+踩过的坑（已修）
+- 登录字段大小写：`Email`/`Password` 会被面板静默忽略并回「邮箱不存在」，必须用小写 `email`/`passwd`
+- 登录成功后回 302，跟随重定向会把 HTML 当 JSON 解析 → 单独用 no-redirect opener
+- GitHub release 的 zip 里文件名带版本号（`mihomo-windows-amd64-v1.19.34.exe`），
+  精确匹配 `mihomo.exe` 会失败；且按子串匹配会把 compatible 版误当标准版
+- mihomo 运行时二进制被占用，Windows 覆盖会 PermissionError → 下载与安装分两步，失败时留存 zip

@@ -28,7 +28,7 @@ cleaned up.
 - **Providers**: OpenRouter, Volcengine (火山引擎), LongCat, Bailian (百炼)
 - **Channels**: Feishu (飞书) + OneBot (QQ Bot)
 - **Feishu credentials**: `appId: cli_a92c46bbb5b99bb5`,
-  `appSecret: <REDACTED>`
+  `appSecret: <YOUR_FEISHU_APP_SECRET>`
 - **OneBot**: WebSocket to 127.0.0.1:3001, token-auth
 
 ### Memory Database

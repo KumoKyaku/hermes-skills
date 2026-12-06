@@ -1,0 +1,39 @@
+# V2free 机场账号与输出配置模板
+# 复制到 %APPDATA%\SkillConfig\v2free-proxy\config.yaml 后填写
+# 也可用环境变量 V2FREE_PROXY_CONFIG_DIR 指定其他配置目录
+
+# 面板地址（多个镜像可轮换：w1.xmoney.top / v2free.net / cdn.xmoney.top）
+panel_host: "https://w1.xmoney.top"
+
+# 面板登录凭据（必填）
+email: "your@qq.com"
+password: ""
+
+# 订阅下载后写入目录。留空则使用 %USERPROFILE%\OneDrive\翻墙\v2free
+output_dir: ""
+
+# mihomo 可执行文件路径。留空则自动探测常见位置
+mihomo_path: ""
+
+# 代理监听配置（写入生成的 clash 配置头部）
+mixed_port: 7890
+external_controller: "127.0.0.1:9090"
+controller_secret: ""
+
+# 节点过滤：名字里含任一词的节点被排除（大小写不敏感）
+exclude_keywords:
+  - "BT"
+  - "过期"
+  - "剩余流量"
+  - "官网"
+
+# 只保留名字含任一词的节点；空列表表示不限制
+include_keywords: []
+
+# 测速筛选。keep_top=0 表示不裁剪，只按延迟排序
+probe:
+  enabled: true
+  concurrency: 12
+  timeout_ms: 3000
+  url: "http://www.gstatic.com/generate_204"
+  keep_top: 0

@@ -1,0 +1,12 @@
+# 凭据与运行态文件绝不入库
+**/cookies.txt
+**/.env
+**/*.log
+**/__pycache__/
+*.bak
+*.bak.*
+
+# 机场订阅与生成物（含 token，等同凭据）
+**/clash*.yaml
+**/sub_meta.json
+**/recommend.txt

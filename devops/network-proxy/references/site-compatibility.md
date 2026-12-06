@@ -2,11 +2,17 @@
 
 Tested from Guangzhou, China (China Mobile). Update as sites change.
 
-## Proxy Node Status (2026-07)
+## Proxy Node Status (2026-12)
 
-**⚠️ All proxy nodes are currently EXPIRED** — consistently returning `503 Service Temporarily Unavailable`.
-The config file has `不限流量【不保证可用】` (unlimited traffic, availability not guaranteed) labels on all nodes.
-Last known working: ~June 2026.
+**WORKING again** — 当前订阅来自 V2free（见 `v2free-proxy` 技能），不再是旧 Clash 配置里那批过期节点。
+
+实测（2026-12-06，Guangzhou / China Mobile）：
+- 订阅 298 个节点，测速存活 141 个
+- 最快：香港 18-27ms（VIP88 系列）、台湾 43-57ms、新加坡 53-65ms、日本 80ms
+- 出口验证：google 204、github 200、huggingface 200、youtube 200
+
+旧记录（2026-07）：`Clash_1777610321.yaml` 里所有 `不限流量【不保证可用】` 节点回 503，已全部过期。
+那批节点现在也不要用。
 
 When the proxy is dead, do NOT retry — the same config = the same dead nodes.
 Report to user and use direct-access alternatives.
