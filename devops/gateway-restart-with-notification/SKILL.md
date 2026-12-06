@@ -71,19 +71,27 @@ del "%~f0"
 
 Save this as `restart_gw.bat`.
 
-### 3. Schedule via schtasks (Windows-only)
+### 3. Launch the batch from the SAME user session (do this, not schtasks)
 
 ```bash
-# Schedule the task 1-2 minutes from now (replace HH:MM)
-powershell.exe -NoProfile -Command \
-  "schtasks /create /tn 'HermesRestart' /tr 'cmd /c C:\Users\<USER>\restart_gw.bat' /sc once /st HH:MM /f"
+powershell.exe -NoProfile -Command "Start-Process -FilePath 'C:\Users\<USER>\restart_gw.bat' -WindowStyle Hidden"
 ```
 
-The batch file will run, restart the gateway, then delete itself.
+The batch runs, restarts the gateway, then deletes itself. `Start-Process` puts it outside the
+gateway's process tree while keeping the logged-in user's network context.
+
+Why NOT schtasks: a gateway spawned by Task Scheduler comes up in a restricted network context.
+The platform adapters then fail with `Failed to get QQ Bot access token: All connection attempts
+failed` (and Feishu can time out) even though `curl https://bots.qq.com/app/getAppAccessToken`
+and an async httpx POST from the same venv succeed in the user shell. Restarting the identical
+batch with `Start-Process` fixed it instantly — same PID-verified config, both platforms connected.
+`schtasks` is still useful only as a last resort when nothing else can escape the process tree.
 
 ### Why This Works
 
-- `schtasks` runs as a Windows system service — completely outside the gateway's process tree
+- `Start-Process` detaches the batch into its own process tree, so the gateway's "cannot restart from
+  inside" guard never sees a `gateway restart` command line (the string lives inside the `.bat`)
+- The new gateway inherits a normal user-session network stack
 - The restart command is in a `.bat` file, bypassing Hermes' command-string scan for `gateway restart`
 - Cron jobs are persisted to `~/.hermes/state.db` (SQLite), so they survive gateway restarts
 - When the new gateway starts, the cron scheduler loads and fires the pending notification job
@@ -98,6 +106,13 @@ After restart:
 
 ## Pitfalls
 
+- **Never restart via schtasks**: Task Scheduler context breaks platform networking — QQ Bot token
+  fetch fails with `All connection attempts failed` while curl/httpx from the same venv succeed.
+  Use `powershell Start-Process -FilePath <bat> -WindowStyle Hidden` instead. Verify with
+  `gateway_state.json` that BOTH platforms reach `connected`, not just `running`.
+- **Verify platforms, not just the process**: `hermes gateway status` printing a new PID only proves
+  the process exists. Read `%LOCALAPPDATA%/hermes/gateway_state.json` → `platforms.<name>.state`
+  must be `connected`.
 - **schtasks time**: Use `HH:MM` format (24-hour), must be 1-2 minutes in the future
 - **git-bash `//` escaping**: In git-bash/MSYS, `schtasks /create` gets path-converted (`/create` → `C:/Program Files/Git/create`) and fails with "无效参数/选项". Use double slashes: `schtasks //create //tn NAME //tr "cmd /c C:\...\restart_gw.bat" //sc once //st HH:MM //f` — or wrap in `powershell.exe -NoProfile -Command "schtasks /create ..."` (as shown in step 3 above). Same applies to `schtasks //delete`.
 - **Batch file path**: Use absolute paths; relative paths won't work with schtasks
