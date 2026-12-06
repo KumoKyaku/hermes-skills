@@ -1,5 +1,19 @@
 # 变更记录
 
+## 2.0.0
+
+合并重构：`network-proxy` + `v2free-proxy` + `unity-hub-download-fix` 三合一。
+
+- 单一入口 SKILL.md，按场景给决策表，长内容全部下沉到 references/
+- 脚本集中：`v2free_update.py` / `update_mihomo.py` / `install_autostart.py` / `toggle_system_proxy.py`
+- 新增 `references/mihomo-ops.md`（起停/验证/各工具挂代理/坑清单）
+- 新增 `references/flow-rules.md`（策略组结构、规则改法、流量账、烧流量错配告警）
+- `references/panel-api.md` → `references/v2free-api.md`
+- Unity 内容合并进 `references/unity-download-china.md`，取消独立技能
+
+旧 `network-proxy`（1.0.0）没有独立的 CHANGELOG，其内容已并入 `mihomo-ops.md`
+与 `unity-download-china.md`；以下为原 `v2free-proxy` 的版本记录。
+
 ## 1.2.0
 
 新增
