@@ -5,7 +5,7 @@ priority: 60
 license: MIT
 metadata:
   author: 阿库娅 💧
-  version: "1.1.0"
+  version: "1.2.0"
   hermes:
     tags: [proxy, v2free, clash, mihomo, subscription, gfw, china]
 related_skills: [network-proxy]
@@ -104,6 +104,32 @@ python scripts/install_autostart.py --status  # 查看
 curl -x http://127.0.0.1:7890 https://www.baidu.com -o /dev/null
 # 然后在 mihomo 日志里找这一行，必须是 DIRECT：
 #   --> www.baidu.com:443 match GeoSite(CN) using 🧱国内网络[DIRECT]
+```
+
+## 系统代理
+
+让浏览器和桌面程序自动走代理，不用每条命令手动加 `-x`：
+
+```bash
+python scripts/toggle_system_proxy.py --on      # 开启
+python scripts/toggle_system_proxy.py --off     # 关闭
+python scripts/toggle_system_proxy.py --status  # 查看当前指向
+```
+
+- 只改 `HKCU\...\Internet Settings`，不需要管理员，不碰 HKLM
+- 自动写入内网 bypass（`localhost;127.*;10.*;172.16-31.*;192.168.*;<local>`），
+  否则访问路由器后台和局域网共享会绕远路
+- 改完调 `InternetSetOption(SETTINGS_CHANGED/REFRESH)` 通知系统，新连接立刻生效；
+  **已经跑着的浏览器建议重启一次**（长连接不会重新协商代理）
+- 开启后国内流量依然命中 `GEOIP,CN → DIRECT`，**不消耗套餐**
+
+验证系统代理是否真的接管了（curl 不读 Windows 系统代理，要用 PowerShell 做对照）：
+
+```bash
+python scripts/toggle_system_proxy.py --off
+powershell -c "Invoke-WebRequest https://www.google.com/generate_204 -UseBasicParsing"  # 应失败
+python scripts/toggle_system_proxy.py --on
+powershell -c "Invoke-WebRequest https://www.google.com/generate_204 -UseBasicParsing"  # 应 204
 ```
 
 ## 标准工作流

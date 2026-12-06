@@ -1,5 +1,16 @@
 # 变更记录
 
+## 1.2.0
+
+新增
+- `scripts/toggle_system_proxy.py`：Windows 系统代理开关（`--on` / `--off` / `--status`）。
+  只写 HKCU 的 Internet Settings，带内网 bypass，调 `InternetSetOption` 让改动即时生效。
+  非管理员权限即可运行
+
+验证
+- 对照实验确认接管有效：关闭系统代理时 PowerShell 访问 google 抛 WebException，
+  开启后返回 204；同时国内站点仍为 `🧱国内网络[DIRECT]`，不消耗套餐
+
 ## 1.1.0
 
 新增
