@@ -314,33 +314,55 @@ def probe_delays(cfg: dict, names: list) -> dict:
 
 
 def sort_proxies_by_delay(doc: dict, delays: dict, keep_top: int) -> dict:
-    """按延迟重排节点，并让选择组的首选指向最快的节点。
+    """按延迟重排节点，但严格保护分流组。
 
-    只动 proxies 顺序与「🔰节点选择」组内的顺序，不删节点也不改组结构，
-    避免删掉的节点仍被其他组引用而让 mihomo 报配置错误。
+    两条铁律（都是踩过的坑）：
+      1. 只重排「节点成员」的位置，组里的 DIRECT / REJECT / 其它组名保持原位不动。
+         否则 🧱国内网络 这种分流组的首选会被换成境外节点，GEOIP,CN 的国内流量
+         全部走代理，几十 GB 套餐几小时就能耗光。
+      2. keep_top 裁剪后，必须把被裁掉的节点从各组里摘掉，否则组引用了不存在的
+         节点，mihomo 直接拒绝加载整份配置。
     """
     proxies = doc.get("proxies") or []
+    node_names = {p["name"] for p in proxies if p.get("name")}
 
     def key(item):
         delay = delays.get(item.get("name"))
         return (delay is None, delay if delay is not None else 10 ** 9)
 
     ordered = sorted(proxies, key=key)
+    kept_nodes = None
     if keep_top:
         alive = [p for p in ordered if delays.get(p.get("name")) is not None][:keep_top]
         if alive:
             ordered = alive
+            kept_nodes = {p["name"] for p in alive}
     doc["proxies"] = ordered
 
-    good_names = [p["name"] for p in ordered if delays.get(p.get("name")) is not None]
+    good_rank = [p["name"] for p in ordered if delays.get(p.get("name")) is not None]
+
     for group in doc.get("proxy-groups") or []:
         members = group.get("proxies") or []
         if not members:
             continue
-        # 组内先放测活成功的节点，再保留原有其余成员（DEFAULT/DIRECT 等内置项不动）
-        inner = [m for m in good_names if m in members]
-        rest = [m for m in members if m not in inner]
-        group["proxies"] = inner + rest
+
+        # 裁剪模式下先摘掉不存在的节点
+        if kept_nodes is not None:
+            members = [m for m in members if m not in node_names or m in kept_nodes]
+
+        # 只对节点成员换位，非节点成员（DIRECT/REJECT/其它组）原位保留
+        pool = [m for m in good_rank if m in set(members)]
+        it = iter(pool)
+        rebuilt = []
+        for member in members:
+            if member in node_names:
+                try:
+                    rebuilt.append(next(it))
+                except StopIteration:
+                    pass  # 测速失败的节点，直接丢掉
+            else:
+                rebuilt.append(member)
+        group["proxies"] = rebuilt or members
     return doc
 
 

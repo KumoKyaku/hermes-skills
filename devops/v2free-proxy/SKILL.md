@@ -5,7 +5,7 @@ priority: 60
 license: MIT
 metadata:
   author: 阿库娅 💧
-  version: "1.0.0"
+  version: "1.1.0"
   hermes:
     tags: [proxy, v2free, clash, mihomo, subscription, gfw, china]
 related_skills: [network-proxy]
@@ -71,6 +71,40 @@ python scripts/v2free_update.py probe --apply --keep-top 30
 | `clash_raw.yaml` | 订阅原文，保持纯净，便于 diff 面板是否改了格式 |
 | `sub_meta.json` | 本次更新的账号摘要 + token + 节点数 |
 | `recommend.txt` | `probe` 生成的延迟排序表 |
+
+## 开机自启与流量
+
+常驻（Windows 启动文件夹，不用计划任务）：
+
+```bash
+python scripts/install_autostart.py --on      # 安装
+python scripts/install_autostart.py --off     # 取消
+python scripts/install_autostart.py --status  # 查看
+```
+
+不用 `schtasks` 的原因见 Pitfalls：计划任务上下文网络受限。启动文件夹在用户登录会话内运行，
+由 VBS 隐藏窗口拉起，不闪黑框。脚本必须存成 UTF-16 LE + BOM，否则路径里的中文会变乱码。
+
+流量账（用户最关心）：
+
+| 项 | 消耗 |
+|---|---|
+| mihomo 常驻但不使用 | **0**（只是监听本地端口） |
+| 国内流量 | **0**（命中 `GEOSITE,CN` / `GEOIP,CN` → 🧱国内网络 → 首选 🎯不用代理 = DIRECT） |
+| 国外流量 | 按节点倍率计入套餐（0.5～1.0 倍） |
+| ♻️自动选择 的 url-test | 每天一次（`interval: 86400`），162 节点各一次探测，约 1 MB/天 |
+
+**最危险的一种错配**：把 🧱国内网络 组的首选换成境外节点，等于把全部国内流量送进套餐，
+几十 GB 几小时见底。`probe --apply` 的排序逻辑已经保护这一点——只交换节点成员的位置，
+`DIRECT` / `REJECT` / 其它组名原位不动。
+
+验证分流是否真的正确：
+
+```bash
+curl -x http://127.0.0.1:7890 https://www.baidu.com -o /dev/null
+# 然后在 mihomo 日志里找这一行，必须是 DIRECT：
+#   --> www.baidu.com:443 match GeoSite(CN) using 🧱国内网络[DIRECT]
+```
 
 ## 标准工作流
 

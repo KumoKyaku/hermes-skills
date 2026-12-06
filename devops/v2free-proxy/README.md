@@ -2,7 +2,7 @@
 
 维护 V2free 机场翻墙栈的技能：面板订阅 → Clash/Meta 配置 → 节点测速筛选 → mihomo 二进制升级。
 
-**当前版本：1.0.0**
+**当前版本：1.1.0**
 
 ## 它解决什么
 
@@ -49,6 +49,20 @@ python scripts/update_mihomo.py --zip /path/to/mihomo.zip            # 离线安
 | `clash_raw.yaml` | 订阅原文，纯净副本 |
 | `sub_meta.json` | 本次更新的账号摘要、token、节点数 |
 | `recommend.txt` | 延迟排序，`probe` 生成 |
+
+## 后台常驻
+
+```bash
+python scripts/install_autostart.py --on       # 开机自启（Windows 启动文件夹）
+python scripts/install_autostart.py --off      # 取消
+python scripts/install_autostart.py --status   # 检查
+```
+
+**常驻不耗流量**：mihomo 只是监听 `127.0.0.1:7890`，没有程序连它就不产生任何代理流量。
+只有命中「走节点」规则的连接才计入套餐；国内站点命中 `GEOSITE,CN` / `GEOIP,CN` 会走 DIRECT 直连。
+
+`♻️自动选择` 组是 url-test，`interval: 86400`（每天一次），开销约 1 MB/天。
+真正会爆流量的是「🧱国内网络」组被指向境外节点——脚本已加保护，只换节点位不动内置项。
 
 ## 升级二进制时的顺序
 
