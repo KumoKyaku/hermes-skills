@@ -112,17 +112,35 @@ export HTTPS_PROXY=http://127.0.0.1:7890
 ```
 
 ### Git
+
+**git 不读 Windows 系统代理**：libcurl 只看 `http_proxy` 环境变量和 git 自己的配置。所以即使浏览器
+已经能翻（系统代理已开），SourceTree / 命令行 git 照样报
+`Failed to connect to github.com port 443`。
+
+按 URL 精确配置，不影响 gitee/内网 git 服务：
+
 ```bash
-# Set proxy for git
+# 只让 GitHub 走代理（推荐）
+git config --global http.https://github.com.proxy http://127.0.0.1:7890
+git config --global http.https://codeload.github.com.proxy http://127.0.0.1:7890
+
+# 查看 / 撤销
+git config --global --get-regexp proxy
+git config --global --unset http.https://github.com.proxy
+```
+
+代价：代理没开时 GitHub 操作会失败。我们的 mihomo 已做开机自启，通常不需要担心；
+确实要临时直连就 `--unset` 或改用 SSH remote（`git@github.com:user/repo.git` 走 22 端口，
+国内一般可通，不受代理影响）。
+
+粗粒度写法（会影响所有 https 仓库，只在必要时用）：
+
+```bash
 git config --global http.proxy http://127.0.0.1:7890
 git config --global https.proxy http://127.0.0.1:7890
 
-# Or per-invocation
+# 单次临时
 git -c http.proxy=http://127.0.0.1:7890 clone https://github.com/...
-
-# Unset when done
-git config --global --unset http.proxy
-git config --global --unset https.proxy
 ```
 
 ### Browser / Hermes tools
@@ -174,7 +192,7 @@ python scripts/v2free_update.py probe --apply # 测延迟并按最快排序
 
 3. **`-d` WITHOUT `-f` expects `config.yaml`**: When using only `-d /path/to/dir`, mihomo looks for `config.yaml` *inside* that directory. If your config file has a different name (e.g. `Clash_1777610321.yaml`), mihomo fails with "Can't find config, create a initial config file". Always use `-d <workdir> -f <config_path>` together to specify both the working directory and the config file explicitly.
 
-4. **Proxy works for curl but not for browser**: Browsers don't respect `http_proxy` env vars. Configure system proxy in Windows Settings → Network → Proxy, or install a proxy-switching browser extension.
+4. **Proxy works for curl but not for browser**: Browsers don't respect `http_proxy` env vars. Configure system proxy in Windows Settings → Network → Proxy, or install a proxy-switching browser extension. 反过来也成立：**Windows 系统代理对 git / curl / 多数命令行工具无效**，它们只认环境变量或自身配置——git 需要单独配，见上文 Git 一节。
 
 5. **Git push via HTTPS fails**: Use SSH instead (`git@github.com:user/repo.git`), or set git's HTTP proxy:
    ```bash
